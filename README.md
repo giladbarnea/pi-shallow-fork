@@ -1,4 +1,4 @@
-![Dark layers of ground, and one thin lit layer lifted off the top](https://raw.githubusercontent.com/giladbarnea/pi-shallow-fork/main/assets/layers.svg)
+![A long row of dark cubes. Only the latest one, lit, forks off](https://raw.githubusercontent.com/giladbarnea/pi-shallow-fork/main/assets/cubes.svg)
 
 <div align="center">
 
