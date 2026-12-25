@@ -1,0 +1,46 @@
+{
+  "name": "@giladbarnea/pi-shallow-fork",
+  "version": "0.1.0",
+  "description": "Fork a Pi session with only what the model still sees, and leave the past behind.",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-agent",
+    "pi-coding-agent",
+    "session",
+    "fork"
+  ],
+  "author": "Gilad Barnea",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/giladbarnea/pi-shallow-fork.git"
+  },
+  "homepage": "https://github.com/giladbarnea/pi-shallow-fork#readme",
+  "bugs": {
+    "url": "https://github.com/giladbarnea/pi-shallow-fork/issues"
+  },
+  "files": [
+    "index.ts",
+    "session.ts",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test --test-timeout=60000 test/*.test.ts"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.10.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.11.0",
+    "@earendil-works/pi-coding-agent": "1.11.0"
+  },
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  }
+}
