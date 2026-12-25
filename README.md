@@ -14,7 +14,7 @@
 [![TypeScript](https://shieldcn.dev/badge/typescript.svg?logo=typescript&variant=secondary)](https://www.typescriptlang.org/)
 [![MIT license](https://shieldcn.dev/github/license/giladbarnea/pi-shallow-fork.svg?variant=secondary)](https://github.com/giladbarnea/pi-shallow-fork/blob/main/LICENSE)
 
-`pi --fork` copies the whole session file, including everything that compactions and context edits took away from the model long ago. A shallow fork copies what the model still sees, and the records your extensions saved. The original stays as it is.
+`pi --fork` copies the whole session file, including everything that compactions and context edits took away from the model long ago. A shallow fork copies only what the model still sees. The original stays as it is.
 
 </div>
 
@@ -49,29 +49,28 @@ Pi keeps every message a session ever had, so one that runs for weeks gets slow.
 
 | | `pi --fork` | `pi --shallow-fork` |
 |---|---|---|
-| Session file | 258 MB | **10 MB** |
-| Ready for you | 17 s | **5 s** |
-| A key shows up after | 55 ms | **4 ms** |
-| Ten rounds of tool calls | 7.9 s | **2.5 s** |
-| `Ctrl+O` | 6 s | **0.1 s** |
+| Session file | 261 MB | **6 MB** |
+| Ready for you | 14 s | **5 s** |
+| A key shows up after | 56 ms | **6 ms** |
+| Ten rounds of tool calls | 6.5 s | **2.3 s** |
+| `Ctrl+O` | 5 s | **0.1 s** |
 
-A real session on Pi 1.11.0 with 36 extensions and a scripted model, middle of three runs. Others of 60 MB and more came out 5 to 45 times smaller.
+A real session on Pi 1.11.0 with 36 extensions and a scripted model, middle of three runs. Of 68 sessions of 60 MB and more, half came out at least 30 times smaller. Two hardly shrank: the model still sees all their images.
 
 ---
 
 ## The model carries on
 
-- **Same request:** the fork's messages, model, thinking level and tools are the ones the original would send. So the prompt cache hits as after `pi --fork`.
-- **Saved records come along:** all that extensions saved on this branch as entries of their own (`pi.appendEntry`), such as plan mode or the values that Code Mode scripts stored.
+- **Same start:** the fork opens with the messages, model, thinking level and tools of the original. So the prompt cache hits as after `pi --fork`.
 - **The original is only read:** it can be open in another Pi. The fork gets what is saved at that moment.
 
 ---
 
 ## What stays behind
 
+- **What extensions saved:** a todo list, plan mode, values that Code Mode scripts stored. An agent forked in the middle of planning still reads that it is planning, but plan mode is off. Only what an extension keeps inside a message comes along with it.
 - **Old messages, on screen too:** you see what the model sees, and an edited message shows its edited text. For the rest, open the original.
 - **Folded originals:** the agent can't restore in the fork what it edited away before.
-- **Extension data inside old messages:** some extensions keep their state in tool results or in messages of their own. It stays behind with them, so such an extension can start empty or repeat a notice.
 - **The way back:** rewind the fork to before its last compaction, and the model gets neither the older messages nor their summary. Use the original for that.
 - **Other branches and bookmarks** of `/tree`.
 - **Past costs:** the footer counts only the messages that came along.
@@ -81,12 +80,12 @@ A real session on Pi 1.11.0 with 36 extensions and a scripted model, middle of t
 ## Good to know
 
 - **Forks grow too:** when one gets long and slow, fork it again.
-- **A size to expect:** an extension that saves a lot makes the fork larger, because all its records come along.
 - **An unknown ID** closes Pi with the reason, and your message isn't sent anywhere.
 - **Commands of other extensions,** like `/plan`, don't work as the first message in the terminal: Pi shows an error. Type them once the fork is open. With `-p` they work.
 
 ### Works well with
 
+- [`@giladbarnea/pi-custom-footer`](https://github.com/giladbarnea/custom-footer): the one exception to what stays behind. Its notes on loaded skills come along, so it still lists them in the fork.
 - [`@giladbarnea/pi-self-edit-context`](https://github.com/giladbarnea/pi-self-edit-context): the agent folds what it no longer needs, and the session file keeps every original. A shallow fork starts without them.
 
 ---
