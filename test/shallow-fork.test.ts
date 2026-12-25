@@ -93,6 +93,18 @@ test("what extensions saved stays behind", () => {
   assert.deepEqual(saved(home.forks().at(-1)!), []);
 });
 
+test("a todo list stays behind, also where the tool saved it with a result that the model still sees", () => {
+  const session = home.session(ID);
+  session.appendMessage(user("Plan it"));
+  session.appendMessage(assistant([{ type: "toolCall", id: "call-1", name: "todo", arguments: {} }, { type: "toolCall", id: "call-2", name: "edit", arguments: {} }]));
+  const result = (toolCallId: string, toolName: string, details: object) => session.appendMessage({ role: "toolResult", toolCallId, toolName, content: [{ type: "text", text: "Done" }], details, isError: false, timestamp: 3 });
+  result("call-1", "todo", { tasks: ["First"] });
+  result("call-2", "edit", { diff: "+ 1" });
+  home.print("--shallow-fork", ID, "Go on");
+  const results = parse(home.forks().at(-1)!).filter((entry) => entry.message?.role === "toolResult").map(({ message }) => [message.toolName, message.content[0].text, message.details]);
+  assert.deepEqual(results, [["todo", "Done", undefined], ["edit", "Done", { diff: "+ 1" }]]);
+});
+
 test("an extension that asks for its records gets them, from the oldest message that came along on", () => {
   longSession();
   home.print("-e", extension('pi.events.on("shallow-fork:records", (types) => types.add("todo"));'), "--shallow-fork", ID, "Go on");

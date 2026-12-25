@@ -6,6 +6,7 @@ import {
   getAgentDir,
   type SessionEntry,
   type SessionHeader,
+  type SessionMessageEntry,
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 
@@ -51,6 +52,10 @@ export function readSession(file: string): Session {
 /** Pi restores the active tools from all system messages, also those that a compaction took away from the model. */
 const isSystemMessage = (entry: SessionEntry) => entry.type === "message" && entry.message.role === "system";
 
+/** Todo extensions, such as rpiv-todo and Pi's own example, save the whole list with each result of their tool. A fork starts without it. */
+const withoutTodoList = <Message extends SessionMessageEntry["message"]>(message: Message): Message =>
+  message.role === "toolResult" && message.toolName === "todo" ? { ...message, details: undefined } : message;
+
 /**
  * What stays of a session: each entry the model sees, as the model sees it, and what Pi itself reads back.
  * Of the data that extensions saved, only `recordTypes` stay, from the oldest entry that the model sees on.
@@ -60,7 +65,7 @@ export function shallowEntries(session: Session, recordTypes: ReadonlySet<string
   for (const { sourceEntry, messages } of session.buildSessionProjection().entries) {
     const message = messages[0];
     if (!message) continue;
-    if (sourceEntry.type === "message") seen.set(sourceEntry.id, { ...sourceEntry, message });
+    if (sourceEntry.type === "message") seen.set(sourceEntry.id, { ...sourceEntry, message: withoutTodoList(message) });
     else if (sourceEntry.type === "custom_message" && message.role === "custom") seen.set(sourceEntry.id, { ...sourceEntry, content: message.content });
     else seen.set(sourceEntry.id, sourceEntry);
   }
