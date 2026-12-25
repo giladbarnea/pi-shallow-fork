@@ -1,4 +1,4 @@
-![A long row of dark cubes. Only the latest one, lit, forks off](https://raw.githubusercontent.com/giladbarnea/pi-shallow-fork/main/assets/cubes.svg)
+![A row of cubes. Only the latest one forks off](https://raw.githubusercontent.com/giladbarnea/pi-shallow-fork/main/assets/cubes.svg)
 
 <div align="center">
 
