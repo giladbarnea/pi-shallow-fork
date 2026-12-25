@@ -16,7 +16,13 @@ const user = (text: string) => ({ role: "user" as const, content: [{ type: "text
 const assistant = (content: any[], tokens = 10) => ({ role: "assistant" as const, content, api: "scripted", provider: "scripted", model: "one", usage: usage(tokens), stopReason: "stop" as const, timestamp: 2 });
 const tool = (name: string) => ({ name, description: name, parameters: { type: "object", properties: {} } });
 const tools = (change: object) => ({ role: "system", content: "", ...change, timestamp: 1 }) as any;
-const saved = (file: string, customType: string) => parse(file).filter((entry) => entry.customType === customType).map((entry) => entry.data);
+const saved = (file: string) => parse(file).filter((entry) => entry.type === "custom").map((entry) => [entry.customType, entry.data]);
+/** Another extension, loaded with `-e`. */
+const extension = (body: string) => {
+  const file = join(home.root, "extension.ts");
+  writeFileSync(file, `export default (pi) => { ${body} };`);
+  return file;
+};
 
 /** A session with everything a long one collects: two compactions, edits, tools that changed, an abandoned branch, saved data, notes. */
 function longSession(id = ID): { session: SessionManager; file: string } {
@@ -52,7 +58,7 @@ function longSession(id = ID): { session: SessionManager; file: string } {
   session.appendContextEdit(note, { content: "Edited note" });
   session.appendContextEdit(removed, null);
   session.appendContextEdit(kept, null);
-  session.appendCustomEntry("values", { big: "x".repeat(6_000_000) });
+  session.appendCustomEntry("values", { text: "FORGOTTEN data" });
   session.appendCustomEntry("todo", { list: 4 });
   session.appendUsage("cache_warm", "scripted", "one", usage(1) as any);
   return { session, file: session.getSessionFile()! };
@@ -81,12 +87,31 @@ test("the model gets the same request as after pi --fork, and the past stays beh
   assert.ok(readFileSync(file).equals(original), "the original changed");
 });
 
-test("everything extensions saved on this branch comes along, in order and whole", () => {
+test("what extensions saved stays behind", () => {
   longSession();
   home.print("--shallow-fork", ID, "Go on");
-  const fork = home.forks().at(-1)!;
-  assert.deepEqual(saved(fork, "todo"), [{ list: 1 }, { list: 2 }, { list: 3 }, { list: 4 }]);
-  assert.equal(saved(fork, "values")[0].big.length, 6_000_000);
+  assert.deepEqual(saved(home.forks().at(-1)!), []);
+});
+
+test("an extension that asks for its records gets them, from the oldest message that came along on", () => {
+  longSession();
+  home.print("-e", extension('pi.events.on("shallow-fork:records", (types) => types.add("todo"));'), "--shallow-fork", ID, "Go on");
+  assert.deepEqual(saved(home.forks().at(-1)!), [["todo", { list: 3 }], ["todo", { list: 4 }]]);
+});
+
+test("another extension can have a fork made, and a Pi without this extension opens it as it is", () => {
+  const { file } = longSession();
+  const asks = extension('pi.registerCommand("fork-it", { handler: async (_, ctx) => { const answer = {}; pi.events.emit("shallow-fork", answer); console.error(answer.create(ctx)); } });');
+  const fork = home.print("-e", asks, "--session", file, "/fork-it").stderr.trim();
+  assert.equal(parse(fork)[0].parentSession, file);
+  const written = readFileSync(fork, "utf8");
+  assert.ok(!written.includes("FORGOTTEN"), "the fork holds the past");
+
+  assert.equal(home.printPlain("--session", fork, "Go on").stdout, "done\n");
+  assert.ok(readFileSync(fork, "utf8").startsWith(written), "the fork was written again");
+  home.printPlain("--session", file, "Go on");
+  const [ofFork, ofOriginal] = home.requests();
+  assert.deepEqual(asked(ofFork), asked(ofOriginal));
 });
 
 test("/shallow-fork moves the running session to its fork", async () => {
@@ -206,8 +231,7 @@ test("without a fork, Pi closes with the reason and sends nothing", () => {
 
 test("when another extension stops the switch, no fork is left", () => {
   longSession();
-  const guard = join(home.root, "guard.ts");
-  writeFileSync(guard, 'export default (pi) => pi.on("session_before_switch", () => ({ cancel: true }));');
+  const guard = extension('pi.on("session_before_switch", () => ({ cancel: true }));');
   const { code, stderr } = home.print("-e", guard, "--shallow-fork", ID, "Go on");
   assert.match(stderr, /^Error: Another extension stopped the switch/m);
   assert.deepEqual({ code, forks: home.forks(), requests: home.requests() }, { code: 1, forks: [], requests: [] });

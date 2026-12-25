@@ -8,7 +8,8 @@ import { SessionManager } from "@earendil-works/pi-coding-agent";
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 const CLI = path("../node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js");
-const FLAGS = ["-ne", "-e", path("../index.ts"), "-e", path("./scripted-model.ts")];
+const PLAIN = ["-ne", "-e", path("./scripted-model.ts")];
+const FLAGS = [...PLAIN, "-e", path("../index.ts")];
 
 export type Run = { code: number | null; stdout: string; stderr: string };
 
@@ -37,7 +38,12 @@ export class Home {
 
   /** `pi -p`, and what it wrote. */
   print(...args: string[]): Run {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, ...FLAGS, "-p", ...args], {
+    return this.printPlain(...FLAGS.slice(PLAIN.length), ...args);
+  }
+
+  /** The same without this extension. */
+  printPlain(...args: string[]): Run {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, ...PLAIN, "-p", ...args], {
       cwd: this.project, env: this.#env, input: "", encoding: "utf8", timeout: 60_000,
     });
     return { code: status, stdout, stderr };

@@ -1,12 +1,12 @@
 import { existsSync, rmSync } from "node:fs";
-import { type ExtensionAPI, type ExtensionCommandContext, SessionManager } from "@earendil-works/pi-coding-agent";
+import { type ExtensionAPI, type ExtensionContext, SessionManager } from "@earendil-works/pi-coding-agent";
 import { findSession, readSession, shallowEntries, writeSession } from "./session.ts";
 
 /** What a first message needs of the fork once it is open. */
 type Fork = { sendUserMessage(...message: Parameters<ExtensionAPI["sendUserMessage"]>): Promise<void> };
 
 /** Writes the shallow fork of `query`, or of the running session, and returns its file. */
-function createFork(query: string, ctx: ExtensionCommandContext, startup: boolean): string {
+function createFork(pi: ExtensionAPI, query: string, ctx: ExtensionContext, startup: boolean): string {
   const running = ctx.sessionManager;
   if (!running.getSessionFile()) throw new Error("A shallow fork is a new session file, and --no-session doesn't save any");
   // At startup, the fork takes over the ID and the file that Pi has just chosen for this start. So --session-id and --session-dir hold.
@@ -15,7 +15,10 @@ function createFork(query: string, ctx: ExtensionCommandContext, startup: boolea
   if (existsSync(file)) throw new Error("--shallow-fork starts a new session. It can't be combined with a flag that opens or forks one");
 
   const source = query ? findSession(query, ctx.cwd, running.getSessionDir()) : running.getSessionFile()!;
-  const entries = shallowEntries(query ? readSession(source) : running);
+  // Saved records stay behind, except those whose `customType` a loaded extension adds here.
+  const recordTypes = new Set<string>();
+  pi.events.emit("shallow-fork:records", recordTypes);
+  const entries = shallowEntries(query ? readSession(source) : running, recordTypes);
   // --name is the first thing Pi records at startup. It wins over the name of the source, as with --fork.
   const name = startup ? running.getEntries().slice(0, 1).filter((entry) => entry.type === "session_info") : [];
   writeSession(file, { ...target.getHeader()!, parentSession: source }, [...entries, ...name]);
@@ -27,6 +30,11 @@ export default function shallowFork(pi: ExtensionAPI): void {
   /** While `pi --shallow-fork` opens its fork, first messages wait for this. It ends with nothing when there is no fork. */
   let opening: PromiseWithResolvers<Fork | undefined> | undefined;
 
+  // Another extension asks with an empty object and gets `create`, which writes a shallow fork of the running session and returns its file.
+  pi.events.on("shallow-fork", (answer) => {
+    Object.assign(answer as object, { create: (ctx: ExtensionContext) => createFork(pi, "", ctx, false) });
+  });
+
   pi.registerFlag("shallow-fork", {
     description: "Fork a session by file path or full/partial ID, with only what the model still sees",
     type: "string",
@@ -36,7 +44,7 @@ export default function shallowFork(pi: ExtensionAPI): void {
     description: "Continue in a fork that holds only what the model still sees",
     handler: async (argument, ctx) => {
       try {
-        const file = createFork(argument.trim(), ctx, opening !== undefined);
+        const file = createFork(pi, argument.trim(), ctx, opening !== undefined);
         const { cancelled } = await ctx.switchSession(file, { withSession: async (fork) => opening?.resolve(fork) });
         if (!cancelled) return;
         rmSync(file);

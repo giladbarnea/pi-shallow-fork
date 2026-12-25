@@ -48,11 +48,14 @@ export function readSession(file: string): Session {
   return SessionManager.inMemory("/", undefined, entries);
 }
 
-/** What Pi or an extension reads back although the model doesn't see it: saved data, and the system messages, from which Pi restores the active tools. */
-const isReadBack = (entry: SessionEntry) => entry.type === "custom" || (entry.type === "message" && entry.message.role === "system");
+/** Pi restores the active tools from all system messages, also those that a compaction took away from the model. */
+const isSystemMessage = (entry: SessionEntry) => entry.type === "message" && entry.message.role === "system";
 
-/** What stays of a session: each entry the model sees, as the model sees it, and what Pi and extensions read back. */
-export function shallowEntries(session: Session): SessionEntry[] {
+/**
+ * What stays of a session: each entry the model sees, as the model sees it, and what Pi itself reads back.
+ * Of the data that extensions saved, only `recordTypes` stay, from the oldest entry that the model sees on.
+ */
+export function shallowEntries(session: Session, recordTypes: ReadonlySet<string>): SessionEntry[] {
   const seen = new Map<string, SessionEntry>();
   for (const { sourceEntry, messages } of session.buildSessionProjection().entries) {
     const message = messages[0];
@@ -66,8 +69,10 @@ export function shallowEntries(session: Session): SessionEntry[] {
   const branch = session.getBranch();
   const newest = new Map(branch.map((entry) => [entry.type, entry]));
   const state = new Set(NEWEST_ONLY.map((type) => newest.get(type as SessionEntry["type"])));
-  const kept = branch.flatMap((entry) => seen.get(entry.id) ?? (isReadBack(entry) || state.has(entry) ? entry : []));
-  const firstKeptEntryId = kept.find((entry) => seen.has(entry.id))!.id;
+  const oldest = branch.findIndex((entry) => seen.has(entry.id));
+  const isWantedRecord = (entry: SessionEntry, index: number) => entry.type === "custom" && index > oldest && recordTypes.has(entry.customType);
+  const kept = branch.flatMap((entry, index) => seen.get(entry.id) ?? (isSystemMessage(entry) || state.has(entry) || isWantedRecord(entry, index) ? entry : []));
+  const firstKeptEntryId = branch[oldest]!.id;
   // Pi takes the newest name in the file, also one that was given on another branch.
   const name = session.getEntries().filter((entry) => entry.type === "session_info").slice(-1);
   return [...kept.map((entry) => (entry.type === "compaction" ? { ...entry, firstKeptEntryId } : entry)), ...name];
