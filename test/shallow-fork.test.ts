@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 import type { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -124,6 +124,25 @@ test("another extension can have a fork made, and a Pi without this extension op
   home.printPlain("--session", file, "Go on");
   const [ofFork, ofOriginal] = home.requests();
   assert.deepEqual(asked(ofFork), asked(ofOriginal));
+});
+
+test("another extension can make its fork in the destination project, not the source project", () => {
+  const { file } = longSession();
+  const original = readFileSync(file);
+  const target = join(home.root, "destination");
+  mkdirSync(target);
+  const asks = extension(`pi.registerCommand("fork-it", { handler: async (_, ctx) => {
+    const answer = {}; pi.events.emit("shallow-fork", answer);
+    console.error(answer.create(ctx, ${JSON.stringify(target)}));
+  } });`);
+  const run = home.print("-e", asks, "--session", file, "/fork-it");
+  assert.equal(run.code, 0, run.stderr);
+  const fork = run.stderr.trim();
+  assert.deepEqual(home.forks(join(home.sessions, `--${target.slice(1).replaceAll("/", "-")}--`)), [fork]);
+  assert.equal(parse(fork)[0].cwd, target);
+  assert.equal(parse(fork)[0].parentSession, file);
+  assert.doesNotMatch(readFileSync(fork, "utf8"), /FORGOTTEN/);
+  assert.deepEqual(readFileSync(file), original);
 });
 
 test("/shallow-fork moves the running session to its fork", async () => {
