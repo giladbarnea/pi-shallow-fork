@@ -1,6 +1,6 @@
 {
   "name": "@giladbarnea/pi-shallow-fork",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Fork a Pi session with only what the model still sees, and leave the past behind.",
   "keywords": [
     "pi-package",
