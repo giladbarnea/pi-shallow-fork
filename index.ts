@@ -6,11 +6,11 @@ import { findSession, readSession, shallowEntries, writeSession } from "./sessio
 type Fork = { sendUserMessage(...message: Parameters<ExtensionAPI["sendUserMessage"]>): Promise<void> };
 
 /** Writes the shallow fork of `query`, or of the running session, and returns its file. */
-function createFork(pi: ExtensionAPI, query: string, ctx: ExtensionContext, startup: boolean): string {
+function createFork(pi: ExtensionAPI, query: string, ctx: ExtensionContext, startup: boolean, projectDirectory?: string): string {
   const running = ctx.sessionManager;
   if (!running.getSessionFile()) throw new Error("A shallow fork is a new session file, and --no-session doesn't save any");
   // At startup, the fork takes over the ID and the file that Pi has just chosen for this start. So --session-id and --session-dir hold.
-  const target = startup ? running : SessionManager.create(ctx.cwd, running.getSessionDir());
+  const target = startup ? running : SessionManager.create(projectDirectory ?? ctx.cwd, projectDirectory === undefined ? running.getSessionDir() : undefined);
   const file = target.getSessionFile()!;
   if (existsSync(file)) throw new Error("--shallow-fork starts a new session. It can't be combined with a flag that opens or forks one");
 
@@ -30,9 +30,9 @@ export default function shallowFork(pi: ExtensionAPI): void {
   /** While `pi --shallow-fork` opens its fork, first messages wait for this. It ends with nothing when there is no fork. */
   let opening: PromiseWithResolvers<Fork | undefined> | undefined;
 
-  // Another extension asks with an empty object and gets `create`, which writes a shallow fork of the running session and returns its file.
+  // The event-bus caller can supply a destination project without changing the source session.
   pi.events.on("shallow-fork", (answer) => {
-    Object.assign(answer as object, { create: (ctx: ExtensionContext) => createFork(pi, "", ctx, false) });
+    Object.assign(answer as object, { create: (ctx: ExtensionContext, projectDirectory?: string) => createFork(pi, "", ctx, false, projectDirectory) });
   });
 
   pi.registerFlag("shallow-fork", {
